@@ -5,8 +5,8 @@ use clap::Parser;
 use cli::Cli;
 use reqwest::Client;
 use scanner::check_url;
-use std::time::Duration;
-use tokio::task::JoinSet;
+use std::{sync::Arc, time::Duration};
+use tokio::{sync::Semaphore, task::JoinSet};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -14,6 +14,9 @@ async fn main() -> anyhow::Result<()> {
 
     let source = match (args.target.url, args.target.file) {
         (Some(url), None) => {
+            if url.trim().is_empty() {
+                anyhow::bail!("...")
+            }
             vec![url]
         }
         (None, Some(path)) => {
@@ -35,13 +38,18 @@ async fn main() -> anyhow::Result<()> {
         _ => anyhow::bail!("..."),
     };
 
+    let semaphore = Arc::new(Semaphore::new(args.concurrency as usize));
+    let user_agent = args.agent;
+
     let client = Client::builder()
         .timeout(Duration::from_secs_f64(args.timeout))
+        .user_agent(user_agent)
         .build()?;
 
     let mut handle = JoinSet::new();
     for url in source {
-        handle.spawn(check_url(client.clone(), url));
+        let semaphore_copy = Arc::clone(&semaphore);
+        handle.spawn(check_url(client.clone(), url, semaphore_copy));
     }
 
     let mut reports = Vec::new();
@@ -75,6 +83,7 @@ async fn main() -> anyhow::Result<()> {
                 }
             }
         }
+        println!();
     }
 
     Ok(())
