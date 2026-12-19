@@ -45,7 +45,7 @@ pub async fn check_url(client: Client, raw_url: String, semaphore: Arc<Semaphore
 }
 
 pub fn normalize_url(raw_url: &str) -> String {
-    if !raw_url.starts_with("http://") || !raw_url.starts_with("https://") {
+    if !raw_url.starts_with("http://") && !raw_url.starts_with("https://") {
         format!("https://{}", raw_url.trim())
     } else {
         raw_url.trim().to_string()
